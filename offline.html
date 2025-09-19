@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline - Family Connect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md text-center">
+        <!-- Offline Icon -->
+        <div class="animate-pulse-slow mb-6">
+            <i class="fas fa-wifi text-6xl text-gray-300 mb-2"></i>
+            <div class="relative">
+                <i class="fas fa-times-circle text-red-500 text-2xl absolute -top-2 -right-2"></i>
+            </div>
+        </div>
+        
+        <!-- Title -->
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">You're Offline</h1>
+        
+        <!-- Description -->
+        <p class="text-gray-600 mb-6">
+            It looks like you've lost your internet connection. Don't worry, you can still view some content that was previously loaded.
+        </p>
+        
+        <!-- Status -->
+        <div id="connectionStatus" class="mb-6">
+            <div class="flex items-center justify-center space-x-2 text-red-600 bg-red-50 rounded-lg p-3">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span class="font-medium">No Internet Connection</span>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="space-y-3">
+            <button onclick="checkConnection()" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition duration-200">
+                <i class="fas fa-sync-alt mr-2"></i>Try Again
+            </button>
+            
+            <button onclick="goBack()" class="w-full border border-gray-300 text-gray-700 py-3 px-4 rounded-lg font-medium hover:bg-gray-50 transition duration-200">
+                <i class="fas fa-arrow-left mr-2"></i>Go Back
+            </button>
+        </div>
+        
+        <!-- Tips -->
+        <div class="mt-8 text-left">
+            <h3 class="font-semibold text-gray-800 mb-3">Troubleshooting Tips:</h3>
+            <ul class="text-sm text-gray-600 space-y-2">
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                    <span>Check your WiFi or mobile data connection</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                    <span>Move to an area with better signal</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                    <span>Try refreshing the page</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                    <span>Wait a moment and try again</span>
+                </li>
+            </ul>
+        </div>
+        
+        <!-- App Info -->
+        <div class="mt-8 pt-6 border-t border-gray-200">
+            <div class="flex items-center justify-center space-x-2 text-gray-500">
+                <i class="fas fa-users"></i>
+                <span class="text-sm font-medium">Family Connect</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-1">Keeping families connected</p>
+        </div>
+    </div>
+
+    <script>
+        let checkingConnection = false;
+
+        // Check if online
+        function updateConnectionStatus() {
+            const statusDiv = document.getElementById('connectionStatus');
+            
+            if (navigator.onLine) {
+                statusDiv.innerHTML = `
+                    <div class="flex items-center justify-center space-x-2 text-green-600 bg-green-50 rounded-lg p-3">
+                        <i class="fas fa-wifi"></i>
+                        <span class="font-medium">Connection Restored!</span>
+                    </div>
+                `;
+                
+                // Automatically redirect back after 2 seconds
+                setTimeout(() => {
+                    if (document.referrer && document.referrer !== window.location.href) {
+                        window.location.href = document.referrer;
+                    } else {
+                        window.location.href = '/dashboard';
+                    }
+                }, 2000);
+            } else {
+                statusDiv.innerHTML = `
+                    <div class="flex items-center justify-center space-x-2 text-red-600 bg-red-50 rounded-lg p-3">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <span class="font-medium">No Internet Connection</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Manual connection check
+        async function checkConnection() {
+            if (checkingConnection) return;
+            
+            checkingConnection = true;
+            const button = event.target;
+            const originalText = button.innerHTML;
+            
+            // Show loading state
+            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Checking...';
+            button.disabled = true;
+            
+            try {
+                // Try to fetch a small resource
+                const response = await fetch('/manifest.json', { 
+                    cache: 'no-cache',
+                    method: 'HEAD'
+                });
+                
+                if (response.ok) {
+                    // Connection is back
+                    updateConnectionStatus();
+                } else {
+                    throw new Error('No connection');
+                }
+            } catch (error) {
+                // Still offline
+                button.innerHTML = originalText;
+                button.disabled = false;
+                
+                // Show temporary feedback
+                button.innerHTML = '<i class="fas fa-times mr-2"></i>Still Offline';
+                setTimeout(() => {
+                    button.innerHTML = originalText;
+                }, 2000);
+            }
+            
+            checkingConnection = false;
+        }
+
+        // Go back function
+        function goBack() {
+            if (document.referrer && document.referrer !== window.location.href) {
+                window.history.back();
+            } else {
+                // Try to navigate to dashboard or home
+                window.location.href = '/dashboard';
+            }
+        }
+
+        // Listen for online/offline events
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+
+        // Check connection status on load
+        updateConnectionStatus();
+
+        // Periodic connection check (every 30 seconds)
+        setInterval(() => {
+            if (!checkingConnection && !navigator.onLine) {
+                // Try a lightweight connection test
+                fetch('/manifest.json', { 
+                    cache: 'no-cache',
+                    method: 'HEAD'
+                }).then(() => {
+                    updateConnectionStatus();
+                }).catch(() => {
+                    // Still offline, do nothing
+                });
+            }
+        }, 30000);
+
+        // Service worker registration check
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(() => {
+                console.log('Service Worker is active - offline support enabled');
+            });
+        }
+    </script>
+</body>
+</html>

@@ -6,31 +6,37 @@ Header always set X-Content-Type-Options nosniff
 Header always set X-Frame-Options DENY
 Header always set X-XSS-Protection "1; mode=block"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
-Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.sandbox.co.ke https://api.safaricom.co.ke;"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.sandbox.co.ke https://api.safaricom.co.ke;"
 
 # Prevent access to sensitive files
 <Files ~ "^\.">
-    Order allow,deny
-    Deny from all
+    Require all denied
 </Files>
 
 <Files "config.php">
-    Order allow,deny
-    Deny from all
+    Require all denied
 </Files>
 
 <Files "database.php">
-    Order allow,deny
-    Deny from all
+    Require all denied
+</Files>
+
+<Files "*.md">
+    Require all denied
+</Files>
+
+<Files "*.sql">
+    Require all denied
 </Files>
 
 # Prevent access to PHP files in uploads directory
 <FilesMatch "\.php$">
     <Files ~ "^(index|api)\.php$">
-        Allow from all
+        Require all granted
     </Files>
-    Order allow,deny
-    Deny from all
+    <RequireAll>
+        Require all denied
+    </RequireAll>
 </FilesMatch>
 
 # Enable compression
@@ -44,60 +50,95 @@ Header always set Content-Security-Policy "default-src 'self'; script-src 'self'
     AddOutputFilterByType DEFLATE application/rss+xml
     AddOutputFilterByType DEFLATE application/javascript
     AddOutputFilterByType DEFLATE application/x-javascript
+    AddOutputFilterByType DEFLATE application/json
 </IfModule>
 
 # Cache static files
 <IfModule mod_expires.c>
     ExpiresActive on
-    ExpiresByType text/css "access plus 1 year"
-    ExpiresByType application/javascript "access plus 1 year"
-    ExpiresByType image/png "access plus 1 year"
-    ExpiresByType image/jpg "access plus 1 year"
-    ExpiresByType image/jpeg "access plus 1 year"
-    ExpiresByType image/gif "access plus 1 year"
-    ExpiresByType image/svg+xml "access plus 1 year"
-    ExpiresByType image/webp "access plus 1 year"
-    ExpiresByType font/woff "access plus 1 year"
-    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpg "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/gif "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType font/woff "access plus 1 month"
+    ExpiresByType font/woff2 "access plus 1 month"
 </IfModule>
 
-# Remove file extensions for clean URLs
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^([^\.]+)$ $1.php [NC,L]
+# Handle trailing slashes first
+RewriteRule ^(.*)/$  /$1 [R=301,L]
 
-RewriteCond %{REQUEST_FILENAME} !-d
+# API routes (highest priority)
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^([^\.]+)$ $1.html [NC,L]
-
-# API routes
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^api/([^/]+)/?$ api/index.php?endpoint=$1 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^api/([^/]+)/([^/]+)/?$ api/index.php?endpoint=$1&action=$2 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^api/([^/]+)/([^/]+)/([^/]+)/?$ api/index.php?endpoint=$1&action=$2&id=$3 [QSA,L]
 
-# Family routes
-RewriteRule ^family/([^/]+)/?$ dashboard.php?family=$1 [QSA,L]
-RewriteRule ^family/([^/]+)/([^/]+)/?$ $2.php?family=$1 [QSA,L]
-RewriteRule ^family/([^/]+)/([^/]+)/([^/]+)/?$ $2.php?family=$1&id=$3 [QSA,L]
+# Static file serving (skip rewrite for actual files)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule .* - [L]
 
-# User profile routes
-RewriteRule ^profile/([^/]+)/?$ profile.php?user=$1 [QSA,L]
-
-# Media routes
-RewriteRule ^media/([^/]+)/([^/]+)/?$ media.php?family=$1&type=$2 [QSA,L]
-RewriteRule ^media/([^/]+)/([^/]+)/([^/]+)/?$ media.php?family=$1&type=$2&id=$3 [QSA,L]
-
-# Reports routes
-RewriteRule ^reports/([^/]+)/?$ reports.php?family=$1 [QSA,L]
-RewriteRule ^reports/([^/]+)/([^/]+)/?$ reports.php?family=$1&type=$2 [QSA,L]
-
-# PWA routes
+# Handle PWA routes
 RewriteRule ^manifest\.json$ pwa/manifest.json [L]
 RewriteRule ^sw\.js$ pwa/sw.js [L]
 
-# Redirect trailing slashes (except for directories)
+# Clean URLs for PHP files (if they exist as .php files)
+RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^(.*)/$ /$1 [R=301,L]
+RewriteCond %{DOCUMENT_ROOT}/$1\.php -f
+RewriteRule ^([^\.]+)$ $1.php [L]
+
+# Clean URLs for HTML files (if they exist as .html files)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/$1\.html -f
+RewriteRule ^([^\.]+)$ $1.html [L]
+
+# Family routes
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^family/([^/]+)/?$ dashboard.php?family=$1 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^family/([^/]+)/([^/]+)/?$ $2.php?family=$1 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^family/([^/]+)/([^/]+)/([^/]+)/?$ $2.php?family=$1&id=$3 [QSA,L]
+
+# User profile routes
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^profile/([^/]+)/?$ profile.php?user=$1 [QSA,L]
+
+# Media routes
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^media/([^/]+)/([^/]+)/?$ media.php?family=$1&type=$2 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^media/([^/]+)/([^/]+)/([^/]+)/?$ media.php?family=$1&type=$2&id=$3 [QSA,L]
+
+# Reports routes
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^reports/([^/]+)/?$ reports.php?family=$1 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^reports/([^/]+)/([^/]+)/?$ reports.php?family=$1&type=$2 [QSA,L]
 
 # Force HTTPS (uncomment in production)
 # RewriteCond %{HTTPS} off
